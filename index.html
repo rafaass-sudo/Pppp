@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deploy-HTML</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            background: radial-gradient(circle at top left, #0d1117, #161b22);
+            color: white;
+            font-family: 'Inter', sans-serif;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="max-w-md w-full glass rounded-3xl p-8 shadow-2xl">
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">
+                Deploy-HTML
+            </h1>
+            <p class="text-gray-400 text-sm mt-2">PASTIKAN NAMA FILE HTML NYA index.html jika bukan index.html silahkan ubah terlebih dahulu</p>
+        </div>
+
+        <div class="space-y-6">
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 uppercase mb-2">Project Name</label>
+                <input type="text" id="projectName" value="masukin nama web" 
+                    class="w-full bg-black/50 border border-gray-700 rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500 transition-all">
+            </div>
+
+            <div id="dropZone" class="border-2 border-dashed border-gray-700 rounded-2xl p-8 text-center hover:border-blue-500 transition-all cursor-pointer bg-black/20">
+                <input type="file" id="fileInput" class="hidden" multiple>
+                <i class="fas fa-cloud-upload-alt text-4xl text-blue-500 mb-3"></i>
+                <p class="text-sm text-gray-300" id="fileStatus">Klik atau seret file HTML/Project di sini</p>
+            </div>
+
+            <button onclick="startDeployment()" id="deployBtn"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transform active:scale-95 transition-all flex items-center justify-center gap-2">
+                <i class="fas fa-rocket"></i> START
+            </button>
+
+            <div id="logArea" class="hidden mt-6 p-4 bg-black rounded-lg text-xs font-mono border border-gray-800 max-h-40 overflow-y-auto">
+                <p class="text-green-400">> System Ready...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = 'vcp_68uuX5mWybUw2Gz7NSyvvxK8lQvYVXoT44dHJFqTkPt9x2d0Vt1Mg1Qw';
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const logArea = document.getElementById('logArea');
+        const fileStatus = document.getElementById('fileStatus');
+
+        // Trigger file input
+        dropZone.onclick = () => fileInput.click();
+
+        fileInput.onchange = (e) => {
+            const files = e.target.files;
+            if(files.length > 0) {
+                fileStatus.innerText = `${files.length} File terpilih`;
+                fileStatus.classList.add('text-blue-400');
+            }
+        };
+
+        function addLog(msg, color = 'text-gray-400') {
+            logArea.classList.remove('hidden');
+            const p = document.createElement('p');
+            p.className = color;
+            p.innerText = `> ${msg}`;
+            logArea.appendChild(p);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        async function startDeployment() {
+            const files = fileInput.files;
+            const projectName = document.getElementById('projectName').value;
+            const btn = document.getElementById('deployBtn');
+
+            if (files.length === 0) {
+                alert('Silakan pilih file terlebih dahulu!');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = "Processing...";
+            addLog("Mempersiapkan file untuk RAFZX Project...");
+
+            try {
+                const fileData = [];
+                
+                // Membaca file satu per satu
+                for (let file of files) {
+                    const content = await file.text();
+                    fileData.push({
+                        file: file.name,
+                        data: content
+                    });
+                }
+
+                addLog("Menghubungkan ke Vercel API...");
+
+                const response = await fetch('https://api.vercel.com/v13/deployments', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name: projectName,
+                        files: fileData,
+                        projectSettings: { framework: null }
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    addLog("Deployment Berhasil!", "text-green-400");
+                    addLog(`URL: ${result.url}`, "text-blue-400");
+                    btn.innerText = "Success!";
+                    setTimeout(() => {
+                        window.open(`https://${result.url}`, '_blank');
+                    }, 2000);
+                } else {
+                    addLog(`Error: ${result.error.message}`, "text-red-500");
+                    btn.innerText = "Failed";
+                }
+
+            } catch (err) {
+                addLog(`Fatal Error: ${err.message}`, "text-red-500");
+                btn.innerText = "Error";
+            } finally {
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-rocket"></i> Launch Deployment';
+                }, 3000);
+            }
+        }
+    </script>
+</body>
+</html>
